@@ -58,9 +58,34 @@ def is_time_conflict(slots1, slots2):
     return None
 
 
+class ScheduleConflictError(Exception):
+    """Exception raised when there is a schedule conflict."""
+
+    def __init__(self, conflicts):
+        self.conflicts = conflicts
+        msg = self._build_error_message(conflicts)
+        super().__init__(msg)
+
+    def _build_error_message(self, conflicts):
+        lines = [
+            "[bold red]❌ GAGAL: Terdeteksi bentrok pada jadwal perkuliahan![/bold red]\n"
+        ]
+        for idx, (choice, s1, existing_name, s2) in enumerate(conflicts, 1):
+            lines.append(
+                f"[bold yellow]{idx}. Bentrok antara '{choice}' dan '{existing_name}':[/bold yellow]\n"
+                f"   • [cyan]{choice}[/cyan]: {s1['hari']}, {s1['waktu_str']} ({s1['tempat']})\n"
+                f"   • [cyan]{existing_name}[/cyan]: {s2['hari']}, {s2['waktu_str']} ({s2['tempat']})"
+            )
+        lines.append(
+            "\n[bold red][!] Akses ke show_schedule ditolak karena terdapat jadwal yang bentrok.[/bold red]"
+        )
+        return "\n".join(lines)
+
+
 def build_schedule(html_path, choices_path):
     """
     Menyusun jadwal perkuliahan berdasarkan kelas pilihan dari file input tanpa bentrok.
+    Menaikkan ScheduleConflictError jika ada kelas yang bentrok.
     """
     all_classes = parse_jadwal(html_path)
 
@@ -71,6 +96,7 @@ def build_schedule(html_path, choices_path):
 
     selected_course_codes = set()
     final_schedule = []
+    conflicts = []
 
     print(f"[*] Memproses {len(choices)} pilihan kelas dari {choices_path}...")
     print("-" * 60)
@@ -101,6 +127,7 @@ def build_schedule(html_path, choices_path):
                 print(
                     f"[-] BENTROK: '{choice}' ({s1['raw']}) bertabrakan dengan '{existing['data']['kelas']}' ({s2['raw']})."
                 )
+                conflicts.append((choice, s1, existing["data"]["kelas"], s2))
                 conflict_found = True
                 break
 
@@ -112,4 +139,9 @@ def build_schedule(html_path, choices_path):
         print(f"[+] DITERIMA: '{choice}' berhasil ditambahkan ke jadwal.")
 
     print("-" * 60)
+
+    if conflicts:
+        raise ScheduleConflictError(conflicts)
+
     return final_schedule
+

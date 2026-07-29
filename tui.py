@@ -1,13 +1,14 @@
 import os
 import sys
-import msvcrt
+if sys.platform == "win32":
+    import msvcrt
 from rich.console import Console
 from rich.panel import Panel
 from rich.align import Align
 from rich.text import Text
 from parser import parse_jadwal, parse_semester
 from presenter import display_table, show_schedule
-from scheduler import build_schedule
+from scheduler import build_schedule, ScheduleConflictError
 
 DEFAULT_HTML_PATH = "inputs/schedule.html"
 DEFAULT_CHOICES_PATH = "inputs/choices.txt"
@@ -139,8 +140,19 @@ def handle_build_schedule(config):
         )
         console.print("[yellow]Silakan sesuaikan path relatif pada menu Pengaturan.[/]")
     else:
-        schedule = build_schedule(html_path, choices_path)
-        show_schedule(schedule)
+        try:
+            schedule = build_schedule(html_path, choices_path)
+            show_schedule(schedule)
+        except ScheduleConflictError as e:
+            console.print("\n")
+            console.print(
+                Panel(
+                    Text.from_markup(str(e)),
+                    title="[bold red] ERROR: JADWAL BENTROK [/bold red]",
+                    border_style="red",
+                    padding=(1, 2),
+                )
+            )
 
     console.print(
         "\n[dim white]Tekan [Esc] atau sembarang tombol untuk kembali ke Menu Utama...[/dim white]"

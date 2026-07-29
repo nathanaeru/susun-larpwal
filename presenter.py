@@ -3,6 +3,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich import box
+from scheduler import is_time_conflict
 
 
 def display_table(data, title="2026/2027 - Term 1"):
@@ -44,12 +45,36 @@ def show_schedule(schedule):
     """
     Menampilkan jadwal kelas dalam bentuk grid 2D di terminal.
     Kolom = Hari, Baris = Jam Mulai.
+    Menolak akses jika ada jadwal yang bentrok.
     """
     console = Console()
 
     if not schedule:
         console.print("[bold red][!] Tidak ada jadwal yang berhasil disusun.[/]")
         return
+
+    # Check for schedule conflicts
+    for i in range(len(schedule)):
+        for j in range(i + 1, len(schedule)):
+            conflict = is_time_conflict(schedule[i]["slots"], schedule[j]["slots"])
+            if conflict:
+                s1, s2 = conflict
+                console.print("\n")
+                console.print(
+                    Panel(
+                        f"[bold red]❌ AKSES DITOLAK: show_schedule[/bold red]\n\n"
+                        f"[yellow]Jadwal tidak dapat ditampilkan karena terdapat bentrok antara:[/yellow]\n\n"
+                        f"• [bold cyan]{schedule[i]['data']['kelas']}[/bold cyan] ({s1['raw']})\n"
+                        f"  [bold red]BENTROK DENGAN[/bold red]\n"
+                        f"• [bold cyan]{schedule[j]['data']['kelas']}[/bold cyan] ({s2['raw']})",
+                        title="[bold red] DITOLAK: JADWAL BENTROK [/bold red]",
+                        border_style="red",
+                        padding=(1, 2),
+                    )
+                )
+                console.print("\n")
+                return
+
 
     hari_kerja = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 

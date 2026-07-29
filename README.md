@@ -49,15 +49,9 @@ Requirements: Python (3.14+ disarankan)
     pip install -r requirements.txt
     ```
 
-5. Jalankan aplikasi.
+5. Download jadwal terbaru (Save As) dari halaman jadwal [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class) sebagai file HTML (complete), letakkan file tersebut sebagai `inputs/schedule.html`
 
-    ```python
-    python main.py
-    ```
-
-6. Download jadwal terbaru (Save As) dari halaman jadwal [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class) sebagai file HTML (complete), letakkan file tersebut sebagai `inputs/schedule.html`
-
-7. Buat file `inputs/choices.txt` dan masukkan pilihan mata kuliah yang diinginkan, sesuai nama yang ditampilkan di halaman SLCM. Contoh:
+6. Buat file `inputs/choices.txt` dan masukkan pilihan mata kuliah yang diinginkan, sesuai nama yang ditampilkan di halaman SLCM. Contoh:
 
     ```
     DAA B
@@ -66,4 +60,11 @@ Requirements: Python (3.14+ disarankan)
     RPL A
     Sistem Tertanam
     ```
+
+7. Jalankan aplikasi.
+
+    ```bash
+    python main.py
+    ```
+
 8. Enjoy!
