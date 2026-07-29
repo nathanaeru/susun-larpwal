@@ -1,12 +1,16 @@
+import re
 from rich.console import Console
 from rich.table import Table
+from rich.panel import Panel
 from rich import box
 
 
 def display_table(data, title="2026/2027 - Term 1"):
+    """
+    Menampilkan daftar mata kuliah dalam bentuk tabel Rich ke terminal.
+    """
     console = Console()
 
-    # Skema warna antarmuka dikonfigurasi mengikuti palet Macchiato
     table = Table(
         box=box.ROUNDED,
         border_style="#5b6078",
@@ -34,3 +38,85 @@ def display_table(data, title="2026/2027 - Term 1"):
         )
 
     console.print(table)
+
+
+def show_schedule(schedule):
+    """
+    Menampilkan jadwal kelas dalam bentuk grid 2D di terminal.
+    Kolom = Hari, Baris = Jam Mulai.
+    """
+    console = Console()
+
+    if not schedule:
+        console.print("[bold red][!] Tidak ada jadwal yang berhasil disusun.[/]")
+        return
+
+    hari_kerja = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+
+    grid_jadwal = {}
+
+    for item in schedule:
+        nama_kelas = item["data"]["kelas"]
+        nama_mk = item["data"]["nama_mk"]
+
+        for slot in item["slots"]:
+            hari = slot["hari"]
+            start_time = slot["start"]
+            raw_str = slot.get("raw", "")
+
+            waktu_str = slot.get("waktu_str")
+            ruangan = slot.get("tempat")
+
+            if not waktu_str or not ruangan or waktu_str == "??" or ruangan == "??":
+                waktu_str = "??"
+                ruangan = "??"
+
+                match = re.search(
+                    r"([A-Za-z]+),\s*(\d{2}\.\d{2})\s*-\s*(\d{2}\.\d{2})(?:\s*\((.*)\))?",
+                    raw_str,
+                )
+                if match:
+                    waktu_str = f"{match.group(2)} - {match.group(3)}"
+                    ruangan = match.group(4).strip() if match.group(4) else "-"
+
+            if start_time not in grid_jadwal:
+                grid_jadwal[start_time] = {d: "" for d in hari_kerja}
+
+            konten_kartu = (
+                f"[white]{waktu_str} | {ruangan}[/]\n"
+                f"[bold yellow]{nama_kelas}[/] [bold white]- {nama_mk}[/]"
+            )
+
+            panel = Panel(
+                konten_kartu,
+                border_style="#b4befe",
+                style="on #4b3bb0",
+                expand=True,
+                padding=(0, 1),
+            )
+
+            grid_jadwal[start_time][hari] = panel
+
+    tabel_ui = Table(
+        box=box.HEAVY_HEAD,
+        border_style="#5b6078",
+        header_style="bold #8aadf4",
+        title="[bold #eed49f]📅 Jadwal Kuliah Anda[/]",
+        title_justify="center",
+        show_lines=True,
+    )
+
+    hari_aktif = []
+    for h in hari_kerja:
+        punya_jadwal = any(grid_jadwal[start][h] != "" for start in grid_jadwal)
+        if punya_jadwal:
+            hari_aktif.append(h)
+            tabel_ui.add_column(h, justify="left", ratio=1)
+
+    for start_time in sorted(grid_jadwal.keys()):
+        row_data = [grid_jadwal[start_time][h] for h in hari_aktif]
+        tabel_ui.add_row(*row_data)
+
+    console.print("\n")
+    console.print(tabel_ui)
+    console.print("\n")
