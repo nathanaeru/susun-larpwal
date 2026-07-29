@@ -85,3 +85,13 @@ def parse_jadwal(html_path):
             )
 
     return table_data
+
+
+def parse_semester(html_path):
+    with open(html_path, "r", encoding="utf-8") as f:
+        soup = BeautifulSoup(f, "html.parser")
+
+    selection = soup.find("div", class_="v-select__selection")
+    if selection:
+        return selection.text.strip()
+    return "2026/2027 - Term 1"

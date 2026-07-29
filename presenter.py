@@ -3,7 +3,7 @@ from rich.table import Table
 from rich import box
 
 
-def display_table(data):
+def display_table(data, title="2026/2027 - Term 1"):
     console = Console()
 
     # Skema warna antarmuka dikonfigurasi mengikuti palet Macchiato
@@ -11,7 +11,7 @@ def display_table(data):
         box=box.ROUNDED,
         border_style="#5b6078",
         header_style="bold #8aadf4",
-        title="[bold #eed49f]Data Jadwal Kuliah SIAKWAR Semester Depan[/]",
+        title=f"[bold #eed49f]{title}[/]",
         title_justify="left",
         show_lines=True,
     )
