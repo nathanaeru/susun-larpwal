@@ -2,7 +2,7 @@
 
 SusunLarpwal adalah aplikasi CLI/TUI alternatif dari SusunJadwal untuk menyusun jadwal mata kuliah mahasiswa Universitas Indonesia (UI) yang terintegrasi dengan sistem baru Student Life Cycle Management (SLCM) UI.
 
-> DISCLAIMER: SusunJadwal adalah properti dari RISTEK Fasilkom UI. Aplikasi ini adalah proyek pribadi mahasiswa dan tidak terafiliasi dengan RISTEK Fasilkom UI.
+> DISCLAIMER: Aplikasi ini (SusunLarpwal) adalah proyek pribadi mahasiswa dan tidak terafiliasi dengan RISTEK Fasilkom UI. SusunJadwal adalah properti dari RISTEK Fasilkom UI. 
 
 ## Fitur
 
@@ -55,4 +55,15 @@ Requirements: Python (3.14+ disarankan)
     python main.py
     ```
 
-6. Enjoy!
+6. Download jadwal terbaru (Save As) dari halaman jadwal [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class) sebagai file HTML (complete), letakkan file tersebut sebagai `inputs/schedule.html`
+
+7. Buat file `inputs/choices.txt` dan masukkan pilihan mata kuliah yang diinginkan, sesuai nama yang ditampilkan di halaman SLCM. Contoh:
+
+    ```
+    DAA B
+    JarKom B
+    Functional Prog.
+    RPL A
+    Sistem Tertanam
+    ```
+8. Enjoy!
