@@ -23,6 +23,7 @@ def display_table(data, title="2026/2027 - Term 1"):
 
     table.add_column("Kode", style="#eed49f")
     table.add_column("Mata Kuliah", style="#cad3f5")
+    table.add_column("SKS", style="#f9e2af", justify="center")
     table.add_column("Kelas", style="#8bd5ca")
     table.add_column("Waktu", style="#f5a97f")
     table.add_column("Tempat", style="#c6a0f6")
@@ -32,6 +33,7 @@ def display_table(data, title="2026/2027 - Term 1"):
         table.add_row(
             row["kode_mk"],
             row["nama_mk"],
+            str(row.get("sks", 0)),
             row["kelas"],
             row["waktu"],
             row["tempat"],
@@ -75,7 +77,7 @@ def show_schedule(schedule):
                 console.print("\n")
                 return
 
-
+    total_sks = sum(item["data"].get("sks", 0) for item in schedule)
     hari_kerja = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 
     grid_jadwal = {}
@@ -83,6 +85,7 @@ def show_schedule(schedule):
     for item in schedule:
         nama_kelas = item["data"]["kelas"]
         nama_mk = item["data"]["nama_mk"]
+        sks = item["data"].get("sks", 0)
 
         for slot in item["slots"]:
             hari = slot["hari"]
@@ -109,7 +112,7 @@ def show_schedule(schedule):
 
             konten_kartu = (
                 f"[white]{waktu_str} | {ruangan}[/]\n"
-                f"[bold yellow]{nama_kelas}[/] [bold white]- {nama_mk}[/]"
+                f"[bold yellow]{nama_kelas}[/] [bold white]- {nama_mk} ({sks} SKS)[/]"
             )
 
             panel = Panel(
@@ -126,7 +129,7 @@ def show_schedule(schedule):
         box=box.HEAVY_HEAD,
         border_style="#5b6078",
         header_style="bold #8aadf4",
-        title="[bold #eed49f]📅 Jadwal Kuliah Anda[/]",
+        title=f"[bold #eed49f]📅 Jadwal Kuliah Anda (Total: {total_sks} SKS)[/]",
         title_justify="center",
         show_lines=True,
     )
@@ -144,4 +147,4 @@ def show_schedule(schedule):
 
     console.print("\n")
     console.print(tabel_ui)
-    console.print("\n")
+    console.print(f"[bold green]Total SKS: {total_sks} SKS (Maksimal 24 SKS)[/bold green]\n")

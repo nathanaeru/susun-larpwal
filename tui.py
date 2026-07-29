@@ -1,14 +1,19 @@
 import os
 import sys
-if sys.platform == "win32":
-    import msvcrt
+import time
 from rich.console import Console
 from rich.panel import Panel
 from rich.align import Align
 from rich.text import Text
 from parser import parse_jadwal, parse_semester
 from presenter import display_table, show_schedule
-from scheduler import build_schedule, ScheduleConflictError
+from scheduler import (
+    build_schedule,
+    ScheduleError,
+    ScheduleConflictError,
+    DuplicateCourseError,
+    SKSExceededError,
+)
 
 DEFAULT_HTML_PATH = "inputs/schedule.html"
 DEFAULT_CHOICES_PATH = "inputs/choices.txt"
@@ -26,6 +31,8 @@ def get_key():
     Membaca satu karakter masukan dari keyboard tanpa memerlukan penekanan tombol Enter.
     """
     if os.name == "nt":
+        import msvcrt
+
         ch = msvcrt.getch()
         if ch == b"\x1b":
             return "ESC"
@@ -142,13 +149,16 @@ def handle_build_schedule(config):
     else:
         try:
             schedule = build_schedule(html_path, choices_path)
+            time.sleep(0.5)
+            clear_console()
+            console = Console()
             show_schedule(schedule)
-        except ScheduleConflictError as e:
+        except ScheduleError as e:
             console.print("\n")
             console.print(
                 Panel(
                     Text.from_markup(str(e)),
-                    title="[bold red] ERROR: JADWAL BENTROK [/bold red]",
+                    title="[bold red] ERROR: GAGAL MENYUSUN JADWAL [/bold red]",
                     border_style="red",
                     padding=(1, 2),
                 )

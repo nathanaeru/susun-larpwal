@@ -49,7 +49,7 @@ Requirements: Python (3.14+ disarankan)
     pip install -r requirements.txt
     ```
 
-5. Download jadwal terbaru (Save As) dari halaman jadwal [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class) sebagai file HTML (complete), letakkan file tersebut sebagai `inputs/schedule.html`
+5. Download jadwal terbaru (Save As) dari halaman jadwal [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class) sebagai file HTML (complete), letakkan file tersebut sebagai `inputs/schedule.html`. Pastikan bahasa di website SLCM diatur ke bahasa Indonesia.
 
 6. Buat file `inputs/choices.txt` dan masukkan pilihan mata kuliah yang diinginkan, sesuai nama yang ditampilkan di halaman SLCM. Contoh:
 

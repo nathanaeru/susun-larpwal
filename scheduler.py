@@ -1,5 +1,5 @@
 import re
-import os
+import time
 from parser import parse_jadwal
 
 
@@ -14,9 +14,7 @@ def parse_time_slots(waktu_str, tempat_str=""):
 
     waktu_lines = [line.strip() for line in waktu_str.split("\n") if line.strip()]
     tempat_lines = (
-        [t.strip() for t in tempat_str.split("\n") if t.strip()]
-        if tempat_str
-        else []
+        [t.strip() for t in tempat_str.split("\n") if t.strip()] if tempat_str else []
     )
 
     for idx, line in enumerate(waktu_lines):
@@ -29,7 +27,9 @@ def parse_time_slots(waktu_str, tempat_str=""):
             end_mins = int(match.group(4)) * 60 + int(match.group(5))
 
             ruangan = tempat_lines[idx] if idx < len(tempat_lines) else "-"
-            waktu_formatted = f"{match.group(2)}.{match.group(3)} - {match.group(4)}.{match.group(5)}"
+            waktu_formatted = (
+                f"{match.group(2)}.{match.group(3)} - {match.group(4)}.{match.group(5)}"
+            )
             raw_full = f"{line} ({ruangan})" if ruangan and ruangan != "-" else line
 
             slots.append(
@@ -58,34 +58,80 @@ def is_time_conflict(slots1, slots2):
     return None
 
 
-class ScheduleConflictError(Exception):
-    """Exception raised when there is a schedule conflict."""
+class ScheduleError(Exception):
+    """Exception base class raised when schedule compilation fails."""
 
-    def __init__(self, conflicts):
-        self.conflicts = conflicts
-        msg = self._build_error_message(conflicts)
+    def __init__(self, conflicts=None, duplicates=None, sks_exceeded=None):
+        self.conflicts = conflicts or []
+        self.duplicates = duplicates or []
+        self.sks_exceeded = sks_exceeded or []
+        msg = self._build_error_message()
         super().__init__(msg)
 
-    def _build_error_message(self, conflicts):
+    def _build_error_message(self):
         lines = [
-            "[bold red]❌ GAGAL: Terdeteksi bentrok pada jadwal perkuliahan![/bold red]\n"
+            "[bold red]❌ GAGAL: Terdeteksi masalah pada pilihan jadwal perkuliahan![/bold red]\n"
         ]
-        for idx, (choice, s1, existing_name, s2) in enumerate(conflicts, 1):
-            lines.append(
-                f"[bold yellow]{idx}. Bentrok antara '{choice}' dan '{existing_name}':[/bold yellow]\n"
-                f"   • [cyan]{choice}[/cyan]: {s1['hari']}, {s1['waktu_str']} ({s1['tempat']})\n"
-                f"   • [cyan]{existing_name}[/cyan]: {s2['hari']}, {s2['waktu_str']} ({s2['tempat']})"
-            )
+        counter = 1
+
+        if self.duplicates:
+            for choice, existing_choice, kode_mk in self.duplicates:
+                lines.append(
+                    f"[bold yellow]{counter}. DITOLAK (Duplikasi Mata Kuliah):[/bold yellow]\n"
+                    f"   • Kelas '[cyan]{choice}[/cyan]' ditolak karena Anda sudah mengambil '[cyan]{existing_choice}[/cyan]' untuk matkul [bold]{kode_mk}[/bold]."
+                )
+                counter += 1
+
+        if self.sks_exceeded:
+            for choice, sks, total_sks, max_sks in self.sks_exceeded:
+                lines.append(
+                    f"[bold yellow]{counter}. DITOLAK (Melebihi Batas Maksimal {max_sks} SKS):[/bold yellow]\n"
+                    f"   • Kelas '[cyan]{choice}[/cyan]' ({sks} SKS) ditolak karena total SKS ({total_sks} + {sks} SKS) melebihi batas maksimal {max_sks} SKS."
+                )
+                counter += 1
+
+        if self.conflicts:
+            for choice, s1, existing_name, s2 in self.conflicts:
+                lines.append(
+                    f"[bold yellow]{counter}. DITOLAK (Bentrok Jadwal):[/bold yellow]\n"
+                    f"   • Bentrok antara '{choice}' dan '{existing_name}':\n"
+                    f"     - [cyan]{choice}[/cyan]: {s1['hari']}, {s1['waktu_str']} ({s1['tempat']})\n"
+                    f"     - [cyan]{existing_name}[/cyan]: {s2['hari']}, {s2['waktu_str']} ({s2['tempat']})"
+                )
+                counter += 1
+
         lines.append(
-            "\n[bold red][!] Akses ke show_schedule ditolak karena terdapat jadwal yang bentrok.[/bold red]"
+            "\n[bold red][!] Akses ke show_schedule ditolak karena jadwal tidak dapat diproses.[/bold red]"
         )
         return "\n".join(lines)
 
 
-def build_schedule(html_path, choices_path):
+class ScheduleConflictError(ScheduleError):
+    """Exception raised when there is a schedule conflict."""
+
+    def __init__(self, conflicts):
+        super().__init__(conflicts=conflicts)
+
+
+class DuplicateCourseError(ScheduleError):
+    """Exception raised when 2+ classes with the same course code are selected."""
+
+    def __init__(self, duplicates):
+        super().__init__(duplicates=duplicates)
+
+
+class SKSExceededError(ScheduleError):
+    """Exception raised when total schedule SKS exceeds maximum limit."""
+
+    def __init__(self, sks_exceeded):
+        super().__init__(sks_exceeded=sks_exceeded)
+
+
+def build_schedule(html_path, choices_path, max_sks=24):
     """
     Menyusun jadwal perkuliahan berdasarkan kelas pilihan dari file input tanpa bentrok.
-    Menaikkan ScheduleConflictError jika ada kelas yang bentrok.
+    Memastikan total SKS tidak melebihi max_sks (default 24 SKS) dan tidak ada duplikasi kode MK.
+    Menaikkan ScheduleError jika terdapat bentrok, duplikasi kode MK, atau SKS melebihi batas.
     """
     all_classes = parse_jadwal(html_path)
 
@@ -95,8 +141,12 @@ def build_schedule(html_path, choices_path):
         choices = [line.strip() for line in f if line.strip()]
 
     selected_course_codes = set()
+    selected_courses = {}
     final_schedule = []
     conflicts = []
+    duplicates = []
+    sks_exceeded = []
+    total_sks = 0
 
     print(f"[*] Memproses {len(choices)} pilihan kelas dari {choices_path}...")
     print("-" * 60)
@@ -108,11 +158,21 @@ def build_schedule(html_path, choices_path):
 
         class_data = class_dict[choice]
         kode_mk = class_data["kode_mk"]
+        sks = class_data.get("sks", 0)
 
         if kode_mk in selected_course_codes:
+            existing_choice = selected_courses[kode_mk]
             print(
-                f"[-] DITOLAK: '{choice}'. Anda sudah mengambil kelas untuk mata kuliah {kode_mk}."
+                f"[-] DITOLAK: '{choice}'. Anda sudah mengambil kelas '{existing_choice}' untuk mata kuliah {kode_mk}."
             )
+            duplicates.append((choice, existing_choice, kode_mk))
+            continue
+
+        if total_sks + sks > max_sks:
+            print(
+                f"[-] DITOLAK: '{choice}' ({sks} SKS). Melebihi batas maksimal {max_sks} SKS (Total saat ini: {total_sks} SKS)."
+            )
+            sks_exceeded.append((choice, sks, total_sks, max_sks))
             continue
 
         candidate_slots = parse_time_slots(
@@ -136,12 +196,27 @@ def build_schedule(html_path, choices_path):
 
         final_schedule.append({"data": class_data, "slots": candidate_slots})
         selected_course_codes.add(kode_mk)
-        print(f"[+] DITERIMA: '{choice}' berhasil ditambahkan ke jadwal.")
+        selected_courses[kode_mk] = choice
+        total_sks += sks
+        print(
+            f"[+] DITERIMA: '{choice}' ({sks} SKS) berhasil ditambahkan ke jadwal. (Total SKS: {total_sks}/{max_sks})"
+        )
+        time.sleep(0.5)
 
     print("-" * 60)
+    print(f"[*] Total SKS tersusun: {total_sks} / {max_sks} SKS")
+    print("-" * 60)
 
-    if conflicts:
-        raise ScheduleConflictError(conflicts)
+    if conflicts or duplicates or sks_exceeded:
+        if duplicates and not conflicts and not sks_exceeded:
+            raise DuplicateCourseError(duplicates)
+        elif sks_exceeded and not conflicts and not duplicates:
+            raise SKSExceededError(sks_exceeded)
+        elif conflicts and not duplicates and not sks_exceeded:
+            raise ScheduleConflictError(conflicts)
+        else:
+            raise ScheduleError(
+                conflicts=conflicts, duplicates=duplicates, sks_exceeded=sks_exceeded
+            )
 
     return final_schedule
-

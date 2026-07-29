@@ -12,6 +12,7 @@ def parse_jadwal(html_path):
     table_data = []
     current_kode_mk = ""
     current_nama_mk = ""
+    current_sks = 0
 
     tbody = soup.find("tbody")
     if not tbody:
@@ -27,6 +28,12 @@ def parse_jadwal(html_path):
                 text_node = strong_tag.next_sibling
                 if text_node:
                     current_nama_mk = text_node.strip().lstrip("-").strip()
+
+            sks_match = re.search(r"\((\d+)\s*SKS", tr.text)
+            if sks_match:
+                current_sks = int(sks_match.group(1))
+            else:
+                current_sks = 0
 
         elif "class-row" in classes:
             tds = tr.find_all("td")
@@ -68,6 +75,7 @@ def parse_jadwal(html_path):
                 {
                     "kode_mk": current_kode_mk,
                     "nama_mk": current_nama_mk,
+                    "sks": current_sks,
                     "kelas": nama_kelas,
                     "bahasa": bahasa,
                     "waktu": waktu,
