@@ -2,6 +2,8 @@
 
 SusunLarpwal adalah aplikasi CLI/TUI interaktif untuk menyusun jadwal mata kuliah mahasiswa Universitas Indonesia (UI) yang terintegrasi dengan sistem Student Life Cycle Management (SLCM) UI.
 
+![Screenshot](assets/screenshot.png)
+
 > **DISCLAIMER**: Aplikasi ini (SusunLarpwal) adalah proyek pribadi mahasiswa dan tidak terafiliasi dengan RISTEK Fasilkom UI. SusunJadwal adalah properti dari RISTEK Fasilkom UI.
 
 ---
