@@ -111,10 +111,12 @@ Membuka antarmuka TUI interaktif *split-screen*:
 - **Tombol Aksi**:
   - `👁 Lihat Jadwal`: Membuka modal pratinjau grid 2D jadwal kuliah mingguan.
   - `💾 Simpan Jadwal`: Menyimpan jadwal ke folder `saves/schedule_YYYYMMDD_HHMMSS.json` dan memperbarui `inputs/choices.txt`.
+  - `📂 Buka Saved JSON`: Membuka modal pemilihan file JSON yang telah disimpan di folder `saves/` untuk dimuat & dilihat langsung.
+  - `🎨 Palet Warna`: Memilih tema warna TUI.
   - `🔙 Kembali ke Menu`: Kembali ke menu utama (bisa juga menekan tombol `Esc`).
 
-### 2. Susun Jadwal dari File Input `choices.txt` (`Menu 2`)
-Menyusun jadwal berdasarkan daftar nama kelas yang ditulis manual di `inputs/choices.txt`.
+### 2. Susun Jadwal dari File Input (`choices.txt` / `.json`) (`Menu 2`)
+Menyusun jadwal berdasarkan daftar nama kelas yang ditulis manual di `inputs/choices.txt` atau dari file `.json` hasil simpanan sebelumnya.
 Contoh isi `inputs/choices.txt`:
 ```text
 DAA B
@@ -147,7 +149,9 @@ Mengatur konfigurasi aplikasi yang tersimpan secara permanen pada `settings.json
 | **Arrow Keys** | Navigasi baris tabel |
 | **Space / Enter** | Toggle centang kelas yang dipilih |
 | **Ctrl + S** | Simpan jadwal saat ini |
+| **Ctrl + O** | Buka/muat file JSON tersimpan |
 | **Ctrl + V** | Lihat pratinjau grid 2D jadwal |
+| **Ctrl + T** | Ganti tema palet warna |
 
 ---
 

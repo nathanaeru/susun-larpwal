@@ -7,11 +7,11 @@ from rich.console import Console
 
 from textual.app import App, ComposeResult
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
-from textual.widgets import Header, Footer, DataTable, Static, Button, Input, Label
+from textual.widgets import Header, Footer, DataTable, Static, Button, Input, Label, OptionList
 from textual.screen import ModalScreen, Screen
 
 from parser import parse_jadwal, parse_semester
-from scheduler import validate_schedule_choices
+from scheduler import validate_schedule_choices, load_choices_from_file
 from presenter import show_schedule
 from settings import load_settings, save_settings
 
@@ -90,6 +90,7 @@ class ScheduleGridModal(ModalScreen):
             title=f"[bold #eed49f]📅 Jadwal Kuliah Anda (Total: {total_sks} SKS)[/]",
             title_justify="center",
             show_lines=True,
+            expand=True,
         )
 
         hari_aktif = [
@@ -150,28 +151,108 @@ class ThemeSelectionModal(ModalScreen):
         "textual-light",
     ]
 
+    def __init__(self, current_theme: str | None = None):
+        super().__init__()
+        self.current_theme = current_theme
+
     def action_dismiss_modal(self) -> None:
         self.dismiss(None)
 
     def compose(self) -> ComposeResult:
-        with Container(id="save-modal-box"):
-            yield Label("🎨 PILIH PALET WARNA (THEME)", id="save-modal-title")
-            with VerticalScroll(id="theme-scroll"):
-                for t_name in self.THEMES:
-                    yield Button(t_name, id=f"theme-{t_name}", classes="sidebar-btn")
+        with Container(id="theme-modal-box"):
+            yield Label("🎨 PILIH PALET WARNA (THEME)", id="theme-modal-title")
+            yield OptionList(*self.THEMES, id="theme-list")
             yield Button(
                 "Batal [Esc]",
                 id="btn-cancel-theme",
                 variant="error",
-                classes="sidebar-btn",
             )
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        btn_id = event.button.id
-        if btn_id.startswith("theme-"):
-            chosen = btn_id.replace("theme-", "")
+    def on_mount(self) -> None:
+        if self.current_theme in self.THEMES:
+            idx = self.THEMES.index(self.current_theme)
+            theme_list = self.query_one("#theme-list", OptionList)
+            theme_list.highlighted = idx
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        if event.option_list.id == "theme-list":
+            chosen = self.THEMES[event.option_index]
             self.dismiss(chosen)
-        elif btn_id == "btn-cancel-theme":
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "btn-cancel-theme":
+            self.dismiss(None)
+
+
+class LoadJsonModal(ModalScreen):
+    """Modal screen for selecting a saved JSON schedule file."""
+
+    BINDINGS = [("escape", "dismiss_modal", "Tutup")]
+
+    def __init__(self, saves_dir: str):
+        super().__init__()
+        self.saves_dir = saves_dir
+        self.files_info = []
+
+    def action_dismiss_modal(self) -> None:
+        self.dismiss(None)
+
+    def compose(self) -> ComposeResult:
+        self.scan_files()
+        display_options = [info[1] for info in self.files_info]
+        if not display_options:
+            display_options = ["(Tidak ada file JSON tersimpan di folder saves)"]
+
+        with Container(id="json-modal-box"):
+            yield Label("📂 PILIH FILE JADWAL JSON", id="json-modal-title")
+            yield OptionList(*display_options, id="json-list")
+            yield Button(
+                "Batal [Esc]",
+                id="btn-cancel-json",
+                variant="error",
+            )
+
+    def scan_files(self) -> None:
+        self.files_info = []
+        if not os.path.exists(self.saves_dir):
+            return
+
+        all_files = [
+            f for f in os.listdir(self.saves_dir) if f.lower().endswith(".json")
+        ]
+        all_files.sort(
+            key=lambda x: os.path.getmtime(os.path.join(self.saves_dir, x)),
+            reverse=True,
+        )
+
+        for filename in all_files:
+            full_path = os.path.join(self.saves_dir, filename)
+            meta_str = ""
+            try:
+                with open(full_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    total_sks = data.get("total_sks")
+                    choices = data.get("choices", [])
+                    if total_sks is not None:
+                        meta_str = f" ({total_sks} SKS | {len(choices)} Kelas)"
+                    elif choices:
+                        meta_str = f" ({len(choices)} Kelas)"
+            except Exception:
+                pass
+
+            label = f"{filename}{meta_str}"
+            self.files_info.append((full_path, label))
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        if event.option_list.id == "json-list":
+            if self.files_info and 0 <= event.option_index < len(self.files_info):
+                chosen_path = self.files_info[event.option_index][0]
+                self.dismiss(chosen_path)
+            else:
+                self.dismiss(None)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "btn-cancel-json":
             self.dismiss(None)
 
 
@@ -248,23 +329,51 @@ class ScheduleBuilderApp(App):
         margin-bottom: 1;
     }
 
-    #grid-modal-box, #save-modal-box {
-        padding: 2;
-        width: 90%;
-        height: 85%;
-        background: $panel;
-        border: thick $accent;
+    ModalScreen {
         align: center middle;
     }
 
-    #save-modal-box {
-        width: 60%;
-        height: 40%;
+    #grid-modal-box {
+        padding: 1 2;
+        width: 96%;
+        height: 94%;
+        background: $panel;
+        border: thick $accent;
     }
 
-    #grid-modal-title, #save-modal-title {
+    #save-modal-box {
+        padding: 1 2;
+        width: 60%;
+        height: 40%;
+        background: $panel;
+        border: thick $accent;
+    }
+
+    #theme-modal-box {
+        padding: 1 2;
+        width: 50%;
+        height: 60%;
+        background: $panel;
+        border: solid $accent;
+    }
+
+    #json-modal-box {
+        padding: 1 2;
+        width: 60%;
+        height: 65%;
+        background: $panel;
+        border: solid $accent;
+    }
+
+    #grid-modal-title, #save-modal-title, #theme-modal-title, #json-modal-title {
         text-style: bold;
         text-align: center;
+        margin-bottom: 1;
+    }
+
+    #theme-list, #json-list {
+        height: 1fr;
+        border: solid $primary;
         margin-bottom: 1;
     }
 
@@ -273,7 +382,7 @@ class ScheduleBuilderApp(App):
         margin-bottom: 1;
     }
 
-    #btn-close-modal, #btn-ok-save {
+    #btn-close-modal, #btn-ok-save, #btn-cancel-theme, #btn-cancel-json {
         width: 100%;
     }
     """
@@ -281,6 +390,7 @@ class ScheduleBuilderApp(App):
     BINDINGS = [
         ("escape", "quit_app", "Kembali / Keluar"),
         ("ctrl+s", "save_schedule", "Simpan Jadwal"),
+        ("ctrl+o", "load_json", "Buka Saved JSON"),
         ("ctrl+v", "view_schedule", "Lihat Jadwal"),
         ("ctrl+t", "change_theme", "Ganti Tema"),
     ]
@@ -293,6 +403,7 @@ class ScheduleBuilderApp(App):
         theme="catppuccin-macchiato",
         max_sks=24,
         load_choices=False,
+        json_path=None,
     ):
         super().__init__()
         self.html_path = os.path.expanduser(html_path)
@@ -311,16 +422,13 @@ class ScheduleBuilderApp(App):
         )
         self.selected_classes = set()
 
-        # Load initial choices only if explicitly enabled
-        if load_choices and os.path.exists(choices_path):
-            try:
-                with open(choices_path, "r", encoding="utf-8") as f:
-                    for line in f:
-                        c_name = line.strip()
-                        if c_name:
-                            self.selected_classes.add(c_name)
-            except Exception:
-                pass
+        # Load initial choices if json_path is provided, or if load_choices is enabled
+        target_file = json_path if json_path else (choices_path if load_choices else None)
+        if target_file and os.path.exists(target_file):
+            choices = load_choices_from_file(target_file)
+            for c_name in choices:
+                if c_name:
+                    self.selected_classes.add(c_name)
 
         self.validation_result = {}
 
@@ -350,6 +458,12 @@ class ScheduleBuilderApp(App):
                         "💾 Simpan Jadwal",
                         id="btn-save",
                         variant="success",
+                        classes="sidebar-btn",
+                    )
+                    yield Button(
+                        "📂 Buka Saved JSON",
+                        id="btn-load-json",
+                        variant="warning",
                         classes="sidebar-btn",
                     )
                     yield Button(
@@ -485,10 +599,41 @@ class ScheduleBuilderApp(App):
             self.action_view_schedule()
         elif btn_id == "btn-save":
             self.action_save_schedule()
+        elif btn_id == "btn-load-json":
+            self.action_load_json()
         elif btn_id == "btn-theme":
             self.action_change_theme()
         elif btn_id == "btn-back":
             self.action_quit_app()
+
+    def action_load_json(self) -> None:
+        def set_json_callback(chosen_path: str | None) -> None:
+            if not chosen_path or not os.path.exists(chosen_path):
+                return
+            choices = load_choices_from_file(chosen_path)
+            if not choices:
+                self.push_screen(
+                    SaveNotificationModal(
+                        f"File JSON [yellow]{os.path.basename(chosen_path)}[/yellow] tidak berisi pilihan kelas yang valid."
+                    )
+                )
+                return
+
+            self.selected_classes = set(choices)
+            search_val = self.query_one("#search-box", Input).value
+            self.refresh_table(search_val)
+            self.update_sidebar()
+
+            filename = os.path.basename(chosen_path)
+            msg = (
+                f"✅ [bold green]Jadwal Berhasil Dimuat dari JSON![/bold green]\n\n"
+                f"📄 File JSON      : [yellow]{filename}[/yellow]\n"
+                f"📊 Jumlah Kelas  : {len(choices)} kelas\n\n"
+                f"Tekan '[bold yellow]👁 Lihat Jadwal[/bold yellow]' (Ctrl+V) untuk menampilkan pratinjau grid."
+            )
+            self.push_screen(SaveNotificationModal(msg))
+
+        self.push_screen(LoadJsonModal(self.saves_dir), set_json_callback)
 
     def action_change_theme(self) -> None:
         def set_theme_callback(new_theme: str | None) -> None:
@@ -503,14 +648,14 @@ class ScheduleBuilderApp(App):
                 config["theme"] = new_theme
                 save_settings(config)
 
-        self.push_screen(ThemeSelectionModal(), set_theme_callback)
+        self.push_screen(ThemeSelectionModal(self.theme_name), set_theme_callback)
 
     def action_view_schedule(self) -> None:
         res = self.validation_result
         if not res.get("final_schedule"):
             self.push_screen(
                 SaveNotificationModal(
-                    "Pilih minimal satu kelas valid untuk melihat jadwal!"
+                    "Pilih minimal satu kelas valid atau muat file JSON tersimpan untuk melihat jadwal!"
                 )
             )
             return
@@ -596,6 +741,7 @@ def launch_interactive_tui(
     theme="catppuccin-macchiato",
     max_sks=24,
     load_choices=False,
+    json_path=None,
 ):
     app = ScheduleBuilderApp(
         html_path,
@@ -604,6 +750,7 @@ def launch_interactive_tui(
         theme=theme,
         max_sks=max_sks,
         load_choices=load_choices,
+        json_path=json_path,
     )
     app.run()
 

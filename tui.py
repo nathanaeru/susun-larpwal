@@ -82,7 +82,7 @@ def render_main_menu(config):
 
     menu_text = (
         "[bold #a6da95] [ 1 ]  Susun Jadwal Interaktif (Point & Click TUI)[/]\n"
-        "[bold #8bd5ca] [ 2 ]  Susun Jadwal dari File Input (choices.txt)[/]\n"
+        "[bold #8bd5ca] [ 2 ]  Susun Jadwal dari File Input (choices.txt / JSON)[/]\n"
         "[bold #eed49f] [ 3 ]  Lihat Seluruh Jadwal Matkul[/]\n"
         "[bold #f5bde6] [ 4 ]  Pengaturan & Tema[/]\n\n"
         "[dim white] [Esc]  Keluar Aplikasi[/]"

@@ -1,4 +1,6 @@
+import os
 import re
+import json
 import time
 from parser import parse_jadwal
 
@@ -127,6 +129,44 @@ class SKSExceededError(ScheduleError):
         super().__init__(sks_exceeded=sks_exceeded)
 
 
+def load_choices_from_file(file_path):
+    """
+    Membaca daftar pilihan kelas dari file .txt atau file .json.
+    """
+    if not file_path or not os.path.exists(file_path):
+        return []
+
+    if file_path.lower().endswith(".json"):
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                if "choices" in data and isinstance(data["choices"], list):
+                    return [str(c) for c in data["choices"] if c]
+                elif "details" in data and isinstance(data["details"], list):
+                    return [
+                        str(item["kelas"])
+                        for item in data["details"]
+                        if isinstance(item, dict) and "kelas" in item
+                    ]
+            elif isinstance(data, list):
+                result = []
+                for item in data:
+                    if isinstance(item, str):
+                        result.append(item)
+                    elif isinstance(item, dict) and "kelas" in item:
+                        result.append(str(item["kelas"]))
+                return result
+        except Exception:
+            return []
+    else:
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                return [line.strip() for line in f if line.strip()]
+        except Exception:
+            return []
+
+
 def build_schedule(html_path, choices_path, max_sks=24):
     """
     Menyusun jadwal perkuliahan berdasarkan kelas pilihan dari file input tanpa bentrok.
@@ -137,8 +177,7 @@ def build_schedule(html_path, choices_path, max_sks=24):
 
     class_dict = {c["kelas"]: c for c in all_classes}
 
-    with open(choices_path, "r", encoding="utf-8") as f:
-        choices = [line.strip() for line in f if line.strip()]
+    choices = load_choices_from_file(choices_path)
 
     selected_course_codes = set()
     selected_courses = {}
