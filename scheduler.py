@@ -220,3 +220,85 @@ def build_schedule(html_path, choices_path, max_sks=24):
             )
 
     return final_schedule
+
+
+def validate_schedule_choices(all_classes, selected_class_names, max_sks=24):
+    """
+    Validasi secara interaktif/real-time daftar kelas yang dipilih pengguna.
+    Mengembalikan status validasi, total SKS, jadwal final, dan daftar pesan error jika ada.
+    """
+    class_dict = {c["kelas"]: c for c in all_classes}
+    selected_course_codes = {}
+    final_schedule = []
+    errors = []
+    duplicates = []
+    conflicts = []
+    sks_exceeded = []
+    total_sks = 0
+
+    for choice in selected_class_names:
+        if choice not in class_dict:
+            continue
+
+        class_data = class_dict[choice]
+        kode_mk = class_data["kode_mk"]
+        sks = class_data.get("sks", 0)
+
+        # 1. Check duplicate course
+        if kode_mk in selected_course_codes:
+            existing_choice = selected_course_codes[kode_mk]
+            duplicates.append((choice, existing_choice, kode_mk))
+            errors.append(
+                f"[bold red][!] Duplikasi Matkul {kode_mk}[/bold red]\n"
+                f"Kelas [cyan]'{choice}'[/cyan] ditolak karena Anda sudah memilih [cyan]'{existing_choice}'[/cyan] untuk mata kuliah ini."
+            )
+            continue
+
+        # 2. Check SKS limit
+        if total_sks + sks > max_sks:
+            sks_exceeded.append((choice, sks, total_sks, max_sks))
+            errors.append(
+                f"[bold red][!] Batas SKS Terlampaui ({max_sks} SKS)[/bold red]\n"
+                f"Kelas [cyan]'{choice}'[/cyan] ({sks} SKS) ditolak karena total SKS akan menjadi {total_sks + sks} SKS."
+            )
+            continue
+
+        # 3. Check time conflicts
+        candidate_slots = parse_time_slots(
+            class_data["waktu"], class_data.get("tempat", "")
+        )
+
+        conflict_found = False
+        for existing in final_schedule:
+            conflict = is_time_conflict(candidate_slots, existing["slots"])
+            if conflict:
+                s1, s2 = conflict
+                conflicts.append((choice, s1, existing["data"]["kelas"], s2))
+                errors.append(
+                    f"[bold red][!] Jadwal Bentrok[/bold red]\n"
+                    f"[cyan]'{choice}'[/cyan] ({s1['hari']}, {s1['waktu_str']})\n"
+                    f"bertentangan dengan [cyan]'{existing['data']['kelas']}'[/cyan] ({s2['hari']}, {s2['waktu_str']})."
+                )
+                conflict_found = True
+                break
+
+
+        if conflict_found:
+            continue
+
+        final_schedule.append({"data": class_data, "slots": candidate_slots})
+        selected_course_codes[kode_mk] = choice
+        total_sks += sks
+
+    return {
+        "is_valid": len(errors) == 0,
+        "total_sks": total_sks,
+        "max_sks": max_sks,
+        "final_schedule": final_schedule,
+        "selected_class_names": list(selected_class_names),
+        "errors": errors,
+        "duplicates": duplicates,
+        "conflicts": conflicts,
+        "sks_exceeded": sks_exceeded,
+    }
+

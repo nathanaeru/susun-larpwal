@@ -14,9 +14,12 @@ from scheduler import (
     DuplicateCourseError,
     SKSExceededError,
 )
+from interactive_tui import launch_interactive_tui
+from settings import load_settings, save_settings, DEFAULT_SETTINGS
 
-DEFAULT_HTML_PATH = "inputs/schedule.html"
-DEFAULT_CHOICES_PATH = "inputs/choices.txt"
+DEFAULT_HTML_PATH = DEFAULT_SETTINGS["file_html"]
+DEFAULT_CHOICES_PATH = DEFAULT_SETTINGS["choices_path"]
+DEFAULT_SAVES_DIR = DEFAULT_SETTINGS["saves_dir"]
 
 
 def clear_console():
@@ -78,9 +81,10 @@ def render_main_menu(config):
     )
 
     menu_text = (
-        "[bold #eed49f] [ 1 ]  Lihat Seluruh Jadwal Matkul[/]\n"
-        "[bold #a6da95] [ 2 ]  Susun Jadwal Kuliah[/]\n"
-        "[bold #8bd5ca] [ 3 ]  Pengaturan Path Input[/]\n\n"
+        "[bold #a6da95] [ 1 ]  Susun Jadwal Interaktif (Point & Click TUI)[/]\n"
+        "[bold #8bd5ca] [ 2 ]  Susun Jadwal dari File Input (choices.txt)[/]\n"
+        "[bold #eed49f] [ 3 ]  Lihat Seluruh Jadwal Matkul[/]\n"
+        "[bold #f5bde6] [ 4 ]  Pengaturan & Tema[/]\n\n"
         "[dim white] [Esc]  Keluar Aplikasi[/]"
     )
 
@@ -125,6 +129,31 @@ def handle_view_all(config):
     get_key()
 
 
+def handle_interactive_tui(config):
+    """
+    Menjalankan TUI interaktif (point & click) untuk penyusunan jadwal.
+    """
+    html_path = config["file_html"]
+    choices_path = config["choices_path"]
+    saves_dir = config.get("saves_dir", DEFAULT_SAVES_DIR)
+    theme = config.get("theme", "catppuccin-macchiato")
+
+    if not os.path.exists(html_path):
+        console = Console()
+        clear_console()
+        console.print(f"[bold red][!] File HTML SLCM '{html_path}' tidak ditemukan.[/]")
+        console.print("[yellow]Silakan atur path yang benar di menu Pengaturan.[/]")
+        console.print(
+            "\n[dim white]Tekan [Esc] atau sembarang tombol untuk kembali...[/dim white]"
+        )
+        get_key()
+        return
+
+    launch_interactive_tui(
+        html_path, choices_path, saves_dir=saves_dir, theme=theme, load_choices=False
+    )
+
+
 def handle_build_schedule(config):
     """
     Menyusun dan menampilkan jadwal kelas pilihan pengguna berdasarkan file pilihan dan HTML.
@@ -145,7 +174,7 @@ def handle_build_schedule(config):
         console.print(
             f"[bold red][!] File input berikut tidak ditemukan: {', '.join(missing)}[/]"
         )
-        console.print("[yellow]Silakan sesuaikan path relatif pada menu Pengaturan.[/]")
+        console.print("[yellow]Silakan sesuaikan path pada menu Pengaturan.[/]")
     else:
         try:
             schedule = build_schedule(html_path, choices_path)
@@ -172,7 +201,7 @@ def handle_build_schedule(config):
 
 def prompt_path_input(title, current_val):
     """
-    Meminta input path relatif baru dengan dukungan tombol Esc untuk membatalkan dan kembali ke menu Pengaturan.
+    Meminta input path relatif atau absolut baru dengan dukungan tombol Esc.
     """
     console = Console()
     buf = []
@@ -205,7 +234,9 @@ def prompt_path_input(title, current_val):
             return None
         elif key in ("\r", "\n"):
             path_str = "".join(buf).strip()
-            return path_str if path_str else None
+            if path_str:
+                return os.path.normpath(os.path.expanduser(path_str))
+            return None
         elif key in ("\x08", "\b"):
             if buf:
                 buf.pop()
@@ -213,9 +244,61 @@ def prompt_path_input(title, current_val):
             buf.append(key)
 
 
+def prompt_theme_input(current_theme):
+    """
+    Memilih tema/palet warna TUI (Textual).
+    """
+    themes = [
+        ("1", "catppuccin-macchiato"),
+        ("2", "catppuccin-mocha"),
+        ("3", "dracula"),
+        ("4", "nord"),
+        ("5", "tokyo-night"),
+        ("6", "monokai"),
+        ("7", "gruvbox"),
+        ("8", "textual-dark"),
+        ("9", "textual-light"),
+    ]
+
+    console = Console()
+    while True:
+        clear_console()
+        theme_list_str = "\n".join(
+            f"[bold #eed49f] [ {num} ] {t_name}[/]"
+            + (" [bold green](aktif)[/]" if t_name == current_theme else "")
+            for num, t_name in themes
+        )
+
+        content = (
+            f"[bold #8aadf4]Pilih Palet Warna TUI (Textual Theme):[/]\n"
+            f"[dim white]Tema saat ini: [yellow]{current_theme}[/][/dim white]\n\n"
+            f"{theme_list_str}\n\n"
+            f"[dim white]Tekan nomor 1-9 untuk memilih, atau [Esc] untuk membatalkan.[/dim white]"
+        )
+
+        panel = Panel(
+            Align.center(Text.from_markup(content)),
+            title="[bold #f5a97f] PALET WARNA TUI [/]",
+            border_style="#5b6078",
+            padding=(1, 4),
+            expand=False,
+        )
+
+        console.print("\n")
+        console.print(Align.center(panel))
+        console.print("\n")
+
+        key = get_key()
+        if key == "ESC" or key == "esc":
+            return None
+        for num, t_name in themes:
+            if key == num:
+                return t_name
+
+
 def handle_settings(config):
     """
-    Menampilkan dan mengelola menu pengaturan lokasi path relatif file masukan.
+    Menampilkan dan mengelola menu pengaturan lokasi path/folder serta tema TUI.
     """
     console = Console()
 
@@ -231,20 +314,30 @@ def handle_settings(config):
             if os.path.exists(config["choices_path"])
             else "[bold red]Tidak Ditemukan[/]"
         )
+        saves_status = (
+            "[bold green]Ditemukan[/]"
+            if os.path.exists(config["saves_dir"])
+            else "[bold yellow]Siap Dibuat[/]"
+        )
+        theme_val = config.get("theme", "catppuccin-macchiato")
 
         content = (
-            f"[bold #8aadf4]Lokasi File Masukan Saat Ini:[/]\n"
-            f" 📄 HTML SLCM : [yellow]{config['file_html']}[/] ({html_status})\n"
-            f" 📝 Choices   : [yellow]{config['choices_path']}[/] ({choices_status})\n\n"
+            f"[bold #8aadf4]Pengaturan Aplikasi Saat Ini (Tersimpan di settings.json):[/]\n"
+            f" 📄 HTML SLCM   : [yellow]{config['file_html']}[/] ({html_status})\n"
+            f" 📝 Choices     : [yellow]{config['choices_path']}[/] ({choices_status})\n"
+            f" 💾 Folder Save  : [yellow]{config['saves_dir']}[/] ({saves_status})\n"
+            f" 🎨 Palet Warna  : [cyan]{theme_val}[/]\n\n"
             f"[bold #eed49f] [ 1 ]  Ubah Path File HTML SLCM[/]\n"
             f"[bold #a6da95] [ 2 ]  Ubah Path File choices.txt[/]\n"
-            f"[bold #8bd5ca] [ 3 ]  Reset ke Path Default (folder inputs/)[/]\n\n"
+            f"[bold #8bd5ca] [ 3 ]  Ubah Folder Output Simpan (saves/)[/]\n"
+            f"[bold #f5a97f] [ 4 ]  Ubah Palet Warna TUI (Textual Theme)[/]\n"
+            f"[bold #f5bde6] [ 5 ]  Reset ke Pengaturan Default[/]\n\n"
             f"[dim white] [Esc]  Kembali ke Menu Utama[/]"
         )
 
         panel = Panel(
             Align.center(Text.from_markup(content)),
-            title="[bold #f5a97f] PENGATURAN PATH [/]",
+            title="[bold #f5a97f] PENGATURAN & TEMA [/]",
             border_style="#5b6078",
             padding=(1, 4),
             expand=False,
@@ -259,19 +352,33 @@ def handle_settings(config):
             break
         elif key == "1":
             new_path = prompt_path_input(
-                "Ubah Path File HTML SLCM", config["file_html"]
+                "Ubah Path File HTML SLCM (Relatif / Absolut)", config["file_html"]
             )
             if new_path:
                 config["file_html"] = new_path
+                save_settings(config)
         elif key == "2":
             new_path = prompt_path_input(
-                "Ubah Path File choices.txt", config["choices_path"]
+                "Ubah Path File choices.txt (Relatif / Absolut)", config["choices_path"]
             )
             if new_path:
                 config["choices_path"] = new_path
+                save_settings(config)
         elif key == "3":
-            config["file_html"] = DEFAULT_HTML_PATH
-            config["choices_path"] = DEFAULT_CHOICES_PATH
+            new_path = prompt_path_input(
+                "Ubah Folder Output Simpan (Relatif / Absolut)", config["saves_dir"]
+            )
+            if new_path:
+                config["saves_dir"] = new_path
+                save_settings(config)
+        elif key == "4":
+            new_theme = prompt_theme_input(theme_val)
+            if new_theme:
+                config["theme"] = new_theme
+                save_settings(config)
+        elif key == "5":
+            config.update(DEFAULT_SETTINGS)
+            save_settings(config)
 
 
 def run_tui():
@@ -281,20 +388,19 @@ def run_tui():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    config = {
-        "file_html": DEFAULT_HTML_PATH,
-        "choices_path": DEFAULT_CHOICES_PATH,
-    }
+    config = load_settings()
 
     while True:
         render_main_menu(config)
         key = get_key()
 
         if key == "1":
-            handle_view_all(config)
+            handle_interactive_tui(config)
         elif key == "2":
             handle_build_schedule(config)
         elif key == "3":
+            handle_view_all(config)
+        elif key == "4":
             handle_settings(config)
         elif key == "ESC" or key == "esc" or key == "q" or key == "Q":
             clear_console()
