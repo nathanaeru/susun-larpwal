@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+# Pindah ke direktori skrip ini berada
+cd "$(dirname "$0")"
+
+# Tentukan perintah python (python3 atau python)
+if command -v python3 &>/dev/null; then
+    PYTHON_CMD="python3"
+elif command -v python &>/dev/null; then
+    PYTHON_CMD="python"
+else
+    echo "[ERROR] Python tidak ditemukan. Harap install Python 3 terlebih dahulu."
+    exit 1
+fi
+
+# Buat virtual environment jika belum ada
+if [ ! -f "env/bin/activate" ]; then
+    echo "Virtual environment 'env' tidak ditemukan. Membuat virtual environment baru..."
+    $PYTHON_CMD -m venv env
+    if [ $? -ne 0 ]; then
+        echo "[ERROR] Gagal membuat virtual environment."
+        exit 1
+    fi
+    echo "Virtual environment berhasil dibuat."
+fi
+
+# Aktifkan virtual environment
+source env/bin/activate
+
+# Cek apakah modul terinstall, jika belum install dari requirements.txt
+if ! python -c "import textual" &>/dev/null; then
+    echo "Menginstall modul dari requirements.txt..."
+    pip install -r requirements.txt
+    if [ $? -ne 0 ]; then
+        echo "[ERROR] Gagal menginstall modul dari requirements.txt."
+        exit 1
+    fi
+fi
+
+# Jalankan aplikasi
+python main.py

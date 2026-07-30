@@ -25,6 +25,27 @@ SusunLarpwal adalah aplikasi CLI/TUI interaktif untuk menyusun jadwal mata kulia
 
 **Requirements**: Python (3.10+ disarankan)
 
+### Cara Praktis (Menggunakan Launcher Script)
+
+Anda dapat langsung menjalankan aplikasi menggunakan script launcher. Script ini secara otomatis akan membuat virtual environment (`env`), menginstall seluruh modul dari `requirements.txt` jika belum ada, dan menjalankan aplikasi:
+
+- **Windows**:
+  Cukup *double-click* file `run.bat` atau jalankan lewat Terminal / CMD / PowerShell:
+  ```cmd
+  run.bat
+  ```
+
+- **Linux / MacOS**:
+  Jalankan di Terminal:
+  ```bash
+  chmod +x run
+  ./run
+  ```
+
+---
+
+### Cara Manual
+
 1. **Clone repositori ini**:
    ```bash
    git clone https://github.com/nathanaeru/susun-larpwal.git
@@ -66,8 +87,11 @@ SusunLarpwal adalah aplikasi CLI/TUI interaktif untuk menyusun jadwal mata kulia
 
 ## 📖 Cara Pemakaian
 
-Jalankan aplikasi dengan perintah:
+Jalankan aplikasi menggunakan **Launcher Script**:
+- **Windows**: `run.bat`
+- **Linux / MacOS**: `./run`
 
+Atau jika menggunakan environment yang sudah diaktifkan secara manual:
 ```bash
 python main.py
 ```
