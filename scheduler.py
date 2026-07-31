@@ -316,11 +316,10 @@ def validate_schedule_choices(all_classes, selected_class_names, max_sks=24):
                 errors.append(
                     f"[bold red][!] Jadwal Bentrok[/bold red]\n"
                     f"[cyan]'{choice}'[/cyan] ({s1['hari']}, {s1['waktu_str']})\n"
-                    f"bertentangan dengan [cyan]'{existing['data']['kelas']}'[/cyan] ({s2['hari']}, {s2['waktu_str']})."
+                    f"konflik dengan [cyan]'{existing['data']['kelas']}'[/cyan] ({s2['hari']}, {s2['waktu_str']})."
                 )
                 conflict_found = True
                 break
-
 
         if conflict_found:
             continue
@@ -340,4 +339,3 @@ def validate_schedule_choices(all_classes, selected_class_names, max_sks=24):
         "conflicts": conflicts,
         "sks_exceeded": sks_exceeded,
     }
-

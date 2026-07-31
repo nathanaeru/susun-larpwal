@@ -134,10 +134,11 @@ def show_schedule(schedule):
         show_lines=True,
     )
 
+    hari_wajib = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
     hari_aktif = []
     for h in hari_kerja:
         punya_jadwal = any(grid_jadwal[start][h] != "" for start in grid_jadwal)
-        if punya_jadwal:
+        if h in hari_wajib or punya_jadwal:
             hari_aktif.append(h)
             tabel_ui.add_column(h, justify="left", ratio=1)
 

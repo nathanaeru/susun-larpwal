@@ -93,8 +93,11 @@ class ScheduleGridModal(ModalScreen):
             expand=True,
         )
 
+        hari_wajib = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
         hari_aktif = [
-            h for h in hari_kerja if any(grid_jadwal[s][h] != "" for s in grid_jadwal)
+            h
+            for h in hari_kerja
+            if h in hari_wajib or any(grid_jadwal[s][h] != "" for s in grid_jadwal)
         ]
         for h in hari_aktif:
             tabel_ui.add_column(h, justify="left", ratio=1)
