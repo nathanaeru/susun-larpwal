@@ -82,8 +82,11 @@ Anda dapat langsung menjalankan aplikasi menggunakan script launcher. Script ini
 5. **Unduh File Jadwal SLCM**:
    - Buka halaman jadwal SLCM UI: [https://slcm.ui.ac.id/akademik/schedule/class](https://slcm.ui.ac.id/akademik/schedule/class)
    - Pastikan bahasa website SLCM diatur ke **Bahasa Indonesia**.
-   - Simpan halaman (Save As / `Ctrl + S`) sebagai file **HTML (Complete)**.
-   - Letakkan file tersebut di `inputs/schedule.html`.
+   - Simpan halaman masing-masing bagian (Save As / `Ctrl + S`) sebagai file **HTML (Complete)**.
+   - Letakkan file tersebut di direktori `inputs/`:
+     - `inputs/kelas-internal.html`
+     - `inputs/kelas-bersama.html`
+     - `inputs/kelas-eksternal.html`
 
 ---
 
@@ -127,12 +130,12 @@ Sistem Tertanam
 ```
 
 ### 3. Lihat Seluruh Jadwal Matkul (`Menu 3`)
-Menampilkan seluruh daftar kelas dan mata kuliah yang berhasil diparse dari `inputs/schedule.html` dalam bentuk tabel Rich. Tekan tombol apa saja atau `Esc` untuk kembali.
+Menampilkan seluruh daftar kelas dan mata kuliah yang berhasil diparse dan digabungkan dari file HTML SLCM (`kelas-internal.html`, `kelas-bersama.html`, `kelas-eksternal.html`) dalam bentuk tabel Rich. Tekan tombol apa saja atau `Esc` untuk kembali.
 
 
 ### 4. Pengaturan & Tema (`Menu 4`)
 Mengatur konfigurasi aplikasi yang tersimpan secara permanen pada `settings.json`:
-- **Path Relatif & Absolut**: Mengatur lokasi file masukan (`schedule.html`, `choices.txt`) dan folder keluaran (`saves/`). Mendukung path relatif maupun absolut di Windows dan Unix-like OS.
+- **Path Relatif & Absolut**: Mengatur lokasi file masukan HTML (`kelas-internal.html`, `kelas-bersama.html`, `kelas-eksternal.html`), file `choices.txt`, dan folder keluaran (`saves/`). Mendukung path relatif maupun absolut di Windows dan Unix-like OS.
 - **Palet Warna TUI (Textual Theme)**: Memilih tema warna TUI interaktif (pilihan tema: `catppuccin-macchiato`, `catppuccin-mocha`, `dracula`, `nord`, `tokyo-night`, `monokai`, `gruvbox`, `textual-dark`, `textual-light`).
 - **Persistensi Konfigurasi**: Seluruh perubahan konfigurasi otomatis tersimpan ke file `settings.json` di direktori utama.
 

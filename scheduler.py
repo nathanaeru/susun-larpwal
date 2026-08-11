@@ -167,13 +167,13 @@ def load_choices_from_file(file_path):
             return []
 
 
-def build_schedule(html_path, choices_path, max_sks=24):
+def build_schedule(html_sources, choices_path, max_sks=24):
     """
     Menyusun jadwal perkuliahan berdasarkan kelas pilihan dari file input tanpa bentrok.
     Memastikan total SKS tidak melebihi max_sks (default 24 SKS) dan tidak ada duplikasi kode MK.
     Menaikkan ScheduleError jika terdapat bentrok, duplikasi kode MK, atau SKS melebihi batas.
     """
-    all_classes = parse_jadwal(html_path)
+    all_classes = parse_jadwal(html_sources)
 
     class_dict = {c["kelas"]: c for c in all_classes}
 

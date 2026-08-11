@@ -400,7 +400,7 @@ class ScheduleBuilderApp(App):
 
     def __init__(
         self,
-        html_path,
+        html_sources,
         choices_path,
         saves_dir="saves",
         theme="catppuccin-macchiato",
@@ -409,20 +409,20 @@ class ScheduleBuilderApp(App):
         json_path=None,
     ):
         super().__init__()
-        self.html_path = os.path.expanduser(html_path)
+        if isinstance(html_sources, (list, tuple)):
+            self.html_sources = [os.path.expanduser(p) for p in html_sources]
+        elif isinstance(html_sources, str):
+            self.html_sources = [os.path.expanduser(html_sources)]
+        else:
+            self.html_sources = []
+
         self.choices_path = os.path.expanduser(choices_path)
         self.saves_dir = os.path.expanduser(saves_dir)
         self.theme_name = theme
         self.max_sks = max_sks
 
-        self.all_classes = (
-            parse_jadwal(self.html_path) if os.path.exists(self.html_path) else []
-        )
-        self.semester_title = (
-            parse_semester(self.html_path)
-            if os.path.exists(self.html_path)
-            else "Term 1"
-        )
+        self.all_classes = parse_jadwal(self.html_sources)
+        self.semester_title = parse_semester(self.html_sources)
         self.selected_classes = set()
 
         # Load initial choices if json_path is provided, or if load_choices is enabled
@@ -738,7 +738,7 @@ class ScheduleBuilderApp(App):
 
 
 def launch_interactive_tui(
-    html_path,
+    html_sources,
     choices_path,
     saves_dir="saves",
     theme="catppuccin-macchiato",
@@ -747,7 +747,7 @@ def launch_interactive_tui(
     json_path=None,
 ):
     app = ScheduleBuilderApp(
-        html_path,
+        html_sources,
         choices_path,
         saves_dir=saves_dir,
         theme=theme,
@@ -759,4 +759,11 @@ def launch_interactive_tui(
 
 
 if __name__ == "__main__":
-    launch_interactive_tui("inputs/schedule.html", "inputs/choices.txt")
+    launch_interactive_tui(
+        [
+            "inputs/kelas-internal.html",
+            "inputs/kelas-bersama.html",
+            "inputs/kelas-eksternal.html",
+        ],
+        "inputs/choices.txt",
+    )

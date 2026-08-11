@@ -17,9 +17,25 @@ from scheduler import (
 from interactive_tui import launch_interactive_tui
 from settings import load_settings, save_settings, DEFAULT_SETTINGS
 
-DEFAULT_HTML_PATH = DEFAULT_SETTINGS["file_html"]
+DEFAULT_HTML_FILES = DEFAULT_SETTINGS["html_files"]
 DEFAULT_CHOICES_PATH = DEFAULT_SETTINGS["choices_path"]
 DEFAULT_SAVES_DIR = DEFAULT_SETTINGS["saves_dir"]
+
+
+def get_html_sources(config):
+    """
+    Mendapatkan list path file HTML SLCM dari konfigurasi.
+    """
+    if "html_files" in config:
+        sources = config["html_files"]
+        if isinstance(sources, list):
+            return sources
+        elif isinstance(sources, str):
+            return [sources]
+    if "file_html" in config:
+        val = config["file_html"]
+        return [val] if isinstance(val, str) else list(val)
+    return list(DEFAULT_HTML_FILES)
 
 
 def clear_console():
@@ -112,15 +128,19 @@ def handle_view_all(config):
     clear_console()
     console = Console()
 
-    html_path = config["file_html"]
-    if not os.path.exists(html_path):
-        console.print(f"[bold red][!] File HTML SLCM '{html_path}' tidak ditemukan.[/]")
+    html_sources = get_html_sources(config)
+    existing_files = [p for p in html_sources if os.path.exists(p)]
+
+    if not existing_files:
+        console.print(
+            f"[bold red][!] Tidak ada file HTML SLCM yang ditemukan pada path: {', '.join(html_sources)}[/]"
+        )
         console.print(
             "[yellow]Silakan atur path relatif yang benar di menu Pengaturan.[/]"
         )
     else:
-        semester = parse_semester(html_path)
-        data = parse_jadwal(html_path)
+        semester = parse_semester(html_sources)
+        data = parse_jadwal(html_sources)
         display_table(data, title=semester)
 
     console.print(
@@ -133,15 +153,18 @@ def handle_interactive_tui(config):
     """
     Menjalankan TUI interaktif (point & click) untuk penyusunan jadwal.
     """
-    html_path = config["file_html"]
+    html_sources = get_html_sources(config)
     choices_path = config["choices_path"]
     saves_dir = config.get("saves_dir", DEFAULT_SAVES_DIR)
     theme = config.get("theme", "catppuccin-macchiato")
 
-    if not os.path.exists(html_path):
+    existing_files = [p for p in html_sources if os.path.exists(p)]
+    if not existing_files:
         console = Console()
         clear_console()
-        console.print(f"[bold red][!] File HTML SLCM '{html_path}' tidak ditemukan.[/]")
+        console.print(
+            f"[bold red][!] Tidak ada file HTML SLCM yang ditemukan pada path: {', '.join(html_sources)}[/]"
+        )
         console.print("[yellow]Silakan atur path yang benar di menu Pengaturan.[/]")
         console.print(
             "\n[dim white]Tekan [Esc] atau sembarang tombol untuk kembali...[/dim white]"
@@ -150,7 +173,7 @@ def handle_interactive_tui(config):
         return
 
     launch_interactive_tui(
-        html_path, choices_path, saves_dir=saves_dir, theme=theme, load_choices=False
+        html_sources, choices_path, saves_dir=saves_dir, theme=theme, load_choices=False
     )
 
 
@@ -161,12 +184,13 @@ def handle_build_schedule(config):
     clear_console()
     console = Console()
 
-    html_path = config["file_html"]
+    html_sources = get_html_sources(config)
     choices_path = config["choices_path"]
 
     missing = []
-    if not os.path.exists(html_path):
-        missing.append(f"HTML ({html_path})")
+    existing_files = [p for p in html_sources if os.path.exists(p)]
+    if not existing_files:
+        missing.append(f"HTML ({', '.join(html_sources)})")
     if not os.path.exists(choices_path):
         missing.append(f"Choices ({choices_path})")
 
@@ -177,7 +201,7 @@ def handle_build_schedule(config):
         console.print("[yellow]Silakan sesuaikan path pada menu Pengaturan.[/]")
     else:
         try:
-            schedule = build_schedule(html_path, choices_path)
+            schedule = build_schedule(html_sources, choices_path)
             time.sleep(0.5)
             clear_console()
             console = Console()
@@ -235,7 +259,7 @@ def prompt_path_input(title, current_val):
         elif key in ("\r", "\n"):
             path_str = "".join(buf).strip()
             if path_str:
-                return os.path.normpath(os.path.expanduser(path_str))
+                return path_str
             return None
         elif key in ("\x08", "\b"):
             if buf:
@@ -304,11 +328,19 @@ def handle_settings(config):
 
     while True:
         clear_console()
-        html_status = (
-            "[bold green]Ditemukan[/]"
-            if os.path.exists(config["file_html"])
-            else "[bold red]Tidak Ditemukan[/]"
-        )
+        html_sources = get_html_sources(config)
+        html_status_lines = []
+        for idx, path_item in enumerate(html_sources, 1):
+            st = (
+                "[bold green]Ditemukan[/]"
+                if os.path.exists(path_item)
+                else "[bold red]Tidak Ditemukan[/]"
+            )
+            html_status_lines.append(
+                f" 📄 HTML {idx}        : [yellow]{path_item}[/] ({st})"
+            )
+
+        html_status_str = "\n".join(html_status_lines)
         choices_status = (
             "[bold green]Ditemukan[/]"
             if os.path.exists(config["choices_path"])
@@ -323,11 +355,11 @@ def handle_settings(config):
 
         content = (
             f"[bold #8aadf4]Pengaturan Aplikasi Saat Ini (Tersimpan di settings.json):[/]\n"
-            f" 📄 HTML SLCM   : [yellow]{config['file_html']}[/] ({html_status})\n"
+            f"{html_status_str}\n"
             f" 📝 Choices     : [yellow]{config['choices_path']}[/] ({choices_status})\n"
             f" 💾 Folder Save  : [yellow]{config['saves_dir']}[/] ({saves_status})\n"
             f" 🎨 Palet Warna  : [cyan]{theme_val}[/]\n\n"
-            f"[bold #eed49f] [ 1 ]  Ubah Path File HTML SLCM[/]\n"
+            f"[bold #eed49f] [ 1 ]  Ubah Path File HTML SLCM (Pisahkan koma jika multiple)[/]\n"
             f"[bold #a6da95] [ 2 ]  Ubah Path File choices.txt[/]\n"
             f"[bold #8bd5ca] [ 3 ]  Ubah Folder Output Simpan (saves/)[/]\n"
             f"[bold #f5a97f] [ 4 ]  Ubah Palet Warna TUI (Textual Theme)[/]\n"
@@ -351,25 +383,32 @@ def handle_settings(config):
         if key == "ESC" or key == "esc":
             break
         elif key == "1":
-            new_path = prompt_path_input(
-                "Ubah Path File HTML SLCM (Relatif / Absolut)", config["file_html"]
+            raw_input = prompt_path_input(
+                "Ubah Path File HTML SLCM (Pisahkan dengan koma jika multiple)",
+                ", ".join(html_sources),
             )
-            if new_path:
-                config["file_html"] = new_path
-                save_settings(config)
+            if raw_input:
+                new_list = [
+                    os.path.normpath(os.path.expanduser(p.strip()))
+                    for p in raw_input.split(",")
+                    if p.strip()
+                ]
+                if new_list:
+                    config["html_files"] = new_list
+                    save_settings(config)
         elif key == "2":
             new_path = prompt_path_input(
                 "Ubah Path File choices.txt (Relatif / Absolut)", config["choices_path"]
             )
             if new_path:
-                config["choices_path"] = new_path
+                config["choices_path"] = os.path.normpath(os.path.expanduser(new_path))
                 save_settings(config)
         elif key == "3":
             new_path = prompt_path_input(
                 "Ubah Folder Output Simpan (Relatif / Absolut)", config["saves_dir"]
             )
             if new_path:
-                config["saves_dir"] = new_path
+                config["saves_dir"] = os.path.normpath(os.path.expanduser(new_path))
                 save_settings(config)
         elif key == "4":
             new_theme = prompt_theme_input(theme_val)
@@ -377,6 +416,7 @@ def handle_settings(config):
                 config["theme"] = new_theme
                 save_settings(config)
         elif key == "5":
+            config.clear()
             config.update(DEFAULT_SETTINGS)
             save_settings(config)
 

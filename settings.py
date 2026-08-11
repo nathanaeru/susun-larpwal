@@ -4,7 +4,11 @@ import json
 SETTINGS_FILE = "settings.json"
 
 DEFAULT_SETTINGS = {
-    "file_html": "inputs/schedule.html",
+    "html_files": [
+        "inputs/kelas-internal.html",
+        "inputs/kelas-bersama.html",
+        "inputs/kelas-eksternal.html",
+    ],
     "choices_path": "inputs/choices.txt",
     "saves_dir": "saves",
     "theme": "catppuccin-macchiato",
@@ -27,6 +31,19 @@ def load_settings():
         config = dict(DEFAULT_SETTINGS)
         if isinstance(data, dict):
             config.update(data)
+
+        # Handle backward compatibility / migration for file_html
+        if "html_files" not in data:
+            if "file_html" in data:
+                if isinstance(data["file_html"], list):
+                    config["html_files"] = data["file_html"]
+                elif isinstance(data["file_html"], str):
+                    config["html_files"] = [data["file_html"]]
+
+        # Ensure html_files is a list
+        if isinstance(config.get("html_files"), str):
+            config["html_files"] = [config["html_files"]]
+
         return config
     except Exception:
         return dict(DEFAULT_SETTINGS)
